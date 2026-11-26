@@ -1202,7 +1202,7 @@ void IVP_U_Matrix::transpose()
 	IVP_U_Point v_shift_korr;
 	this->vmult3( &this->vv, &v_shift_korr );
 	vv.set_negative( &v_shift_korr );
-};
+}
 
 void IVP_U_Matrix3::transpose3()
 {
@@ -1251,7 +1251,7 @@ void IVP_U_Matrix::set_transpose( const IVP_U_Matrix *in )
 	IVP_U_Point v_shift_korr;
 	this->vmult3( &in->vv, &v_shift_korr );
 	vv.set_negative( &v_shift_korr );
-};
+}
 
 #if !defined( IVP_NO_DOUBLE )
 void IVP_U_Matrix::vimult4( const IVP_U_Point *p_in,
