@@ -4,12 +4,13 @@
 #include <ivp_physics.hxx>
 #include <ivu_matrix_macros.hxx>
 
-#if defined( PSXII ) || defined( GEKKO )
+#include <cmath>
+#include <cstdio>
 #include <cstring>
-#elif defined( LINUX ) || defined( WIN32 ) || defined( SGI ) || \
-( defined( __MWERKS__ ) && defined( __POWERPC__ ) ) || defined( GEKKO )
-#include <memory.h>
-#include <cstring>
+
+// strcasecmp: POSIX <strings.h>; on Windows ivu_string.cxx.
+#if !defined( _WIN32 )
+#include <strings.h>
 #endif
 
 #include <ivu_float.hxx>
