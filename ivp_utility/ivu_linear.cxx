@@ -218,7 +218,10 @@ const IVP_U_Point
 	if ( IVP_Inline_Math::fabsd( p->k[0] ) < P_DOUBLE_EPS )
 	{ // linear equation
 		k[0] = 0;
-		if ( IVP_Inline_Math::fabsd( p->k[1] ) > P_DOUBLE_EPS )
+		// dimhotepus: comparison was inverted ( > instead of < , see _accurate variant below): every
+		// solvable linear equation was reported as "no result" and an unsolvable one
+		// (k[1] ~ 0) divided by ~0.
+		if ( IVP_Inline_Math::fabsd( p->k[1] ) < P_DOUBLE_EPS )
 		{
 			k[0] = -1.0f; // no result
 			return;
@@ -229,7 +232,9 @@ const IVP_U_Point
 	IVP_DOUBLE b2 = p->k[1] * p->k[1];
 	IVP_DOUBLE ac4 = p->k[0] * p->k[2] * 4.0f;
 	k[0] = b2 - ac4;
-	if ( k[0] > 0 )
+	// dimhotepus: was '> 0'. For a double root k[0] == 0 reported "solution found" but k[1], k[2]
+	// were never written (stale values). Same condition as the _accurate variant.
+	if ( k[0] >= 0 )
 	{
 		IVP_DOUBLE i2a = .5f / p->k[0];
 		IVP_DOUBLE sr = IVP_Fast_Math::sqrt( k[0] );
