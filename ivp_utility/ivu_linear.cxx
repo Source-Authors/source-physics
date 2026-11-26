@@ -496,146 +496,105 @@ IVP_RETURN_TYPE IVP_U_Matrix3::orthonormize()
   the function assumes that there is at least one eigenvector !!!!
   */
 
-int IVP_U_Matrix3::calc_eigen_vector( IVP_DOUBLE   eigen_value,
-                                      IVP_U_Point *eigen_vector_out )
+int IVP_U_Matrix3::calc_eigen_vector( IVP_DOUBLE eigen_value, IVP_U_Point *eigen_vector_out )
 {
-	IVP_U_Matrix3 matrix = *this;
-	IVP_DOUBLE    m[3][3];      // row, column
-	int           col_index[3]; // the original index of a local col
-	int           row_index[3]; // the original index of a local row
-	// search highest element in first column
-	col_index[0] = 0;
-	col_index[1] = 1;
-	col_index[2] = 2;
-	row_index[0] = 0;
-	row_index[1] = 1;
-	row_index[2] = 2;
+	// dimhotepus (rewritten): the original
+	//  - never initialized m[3][3] but read it in the elimination steps (garbage),
+	//  - searched the pivot in 'rows' ( = this, without the - eigen_value shift ),
+	//  - "resorted" by overwriting the rows of *this* (the caller's matrix was destroyed),
+	//  - returned +m01/m00 instead of -m01/m00 in the 2 degrees of freedom case.
+	// Solves ( A - eigen_value * I ) * v = 0 by Gauss elimination with full pivoting.
+	IVP_DOUBLE m[3][3]; // row, column
+	for ( int r = 0; r < 3; r++ )
+	{
+		for ( int col = 0; col < 3; col++ )
+		{
+			m[r][col] = get_elem( r, col ) - ( r == col ? eigen_value : 0.0 );
+		}
+	}
 
-	matrix.rows[0].k[0] -= eigen_value;
-	matrix.rows[1].k[1] -= eigen_value;
-	matrix.rows[2].k[2] -= eigen_value;
+	int col_index[3] = { 0, 1, 2 }; // original index of a local column
 
-	{                           // find maximum value in all values
-		IVP_DOUBLE max = -1.0f; // real maximum is always positiv
+	const auto swap_rows = [&m]( int r0, int r1 ) {
+		for ( int col = 0; col < 3; col++ )
+			std::swap( m[r0][col], m[r1][col] );
+	};
+	const auto swap_cols = [&m, &col_index]( int c0, int c1 ) {
+		for ( int r = 0; r < 3; r++ )
+			std::swap( m[r][c0], m[r][c1] );
+		std::swap( col_index[c0], col_index[c1] );
+	};
+
+	{ // full pivot: largest element of the whole matrix goes to m[0][0]
+		IVP_DOUBLE max = -1.0; // real maximum is always positive
 		int        max_row = 0;
 		int        max_col = 0;
-
-		for ( int row = 0; row < 3; row++ )
+		for ( int r = 0; r < 3; r++ )
 		{
-			IVP_U_Point *current_row = &rows[row];
 			for ( int col = 0; col < 3; col++ )
 			{
-				IVP_DOUBLE v = current_row->k[col];
-				v *= v;
+				const IVP_DOUBLE v = m[r][col] * m[r][col];
 				if ( v > max )
 				{
 					max = v;
+					max_row = r;
 					max_col = col;
-					max_row = row;
 				}
 			}
 		}
-		row_index[0] =
-		max_row; // exchange columns to shift pivot element into m[0][0]
-		row_index[max_row] = 0;
-
-		col_index[0] = max_col;
-		col_index[max_col] = 0;
-
 		if ( max < ( P_DOUBLE_RES * P_DOUBLE_RES ) )
-		{ // 3 degree of freedom !!
+		{ // 3 degrees of freedom: every vector is an eigenvector
 			eigen_vector_out->set( 0, 0, 1 );
 			return 3;
 		}
+		if ( max_row != 0 )
+			swap_rows( 0, max_row );
+		if ( max_col != 0 )
+			swap_cols( 0, max_col );
 	}
 
-	{ // resort matrix
-		for ( int i = 2; i >= 0; i-- )
-		{
-			IVP_U_Point *dest_row = &rows[i];
-			IVP_U_Point *source = &rows[row_index[i]];
-			dest_row->set( source );
-		}
-	}
-
-	// get rid of first column values;
+	// get rid of first column values
+	for ( int r = 1; r <= 2; r++ )
 	{
-		for ( int r = 1; r <= 2; r++ )
-		{
-			IVP_DOUBLE f = m[r][0] / m[0][0];
-			m[r][1] -= f * m[0][1];
-			m[r][2] -= f * m[0][2];
-		}
+		const IVP_DOUBLE f = m[r][0] / m[0][0];
+		m[r][1] -= f * m[0][1];
+		m[r][2] -= f * m[0][2];
 	}
-	// get index of pivot element in 1 or 2rd row->flip rows
-	{
-		IVP_DOUBLE max = -1.0f; // real maximum is always positiv
-		int        max_row = 0, max_col = 0;
 
-		for ( int row = 1; row < 3; row++ )
+	{ // pivot of the remaining 2x2 block
+		IVP_DOUBLE max = -1.0;
+		int        max_row = 1;
+		int        max_col = 1;
+		for ( int r = 1; r < 3; r++ )
 		{
-			IVP_DOUBLE *pm = &m[row][0]; // skip first row and column
 			for ( int col = 1; col < 3; col++ )
 			{
-				IVP_DOUBLE v = pm[col];
-				v *= v;
+				const IVP_DOUBLE v = m[r][col] * m[r][col];
 				if ( v > max )
 				{
 					max = v;
+					max_row = r;
 					max_col = col;
-					max_row = row;
 				}
 			}
 		}
 		if ( max_row != 1 )
-		{ // switch rows  1 and 2
-			IVP_DOUBLE f;
-			f = m[1][1];
-			m[1][1] = m[2][1];
-			m[2][1] = f;
-			f = m[1][2];
-			m[1][2] = m[2][2];
-			m[2][2] = f;
-		}
+			swap_rows( 1, 2 );
 		if ( max_col != 1 )
-		{ // switch columns 1 and 2 and index pointer
-			IVP_DOUBLE h;
-			h = m[0][1];
-			m[0][1] = m[0][2];
-			m[0][2] = h;
-			h = m[1][1];
-			m[1][1] = m[1][2];
-			m[1][2] = h;
-			h = m[2][1];
-			m[2][1] = m[2][2];
-			m[2][2] = h;
-			int i;
-			i = col_index[2];
-			col_index[2] = col_index[1];
-			col_index[1] = i;
-		}
+			swap_cols( 1, 2 );
 
-		// check for 2 degrees of freedom !!
 		if ( max < ( P_DOUBLE_RES * P_DOUBLE_RES ) )
-		{
-			eigen_vector_out->k[col_index[0]] = m[0][1] / m[0][0];
-			eigen_vector_out->k[col_index[1]] = 1.0f;
-			eigen_vector_out->k[col_index[2]] = 0.0f;
+		{ // 2 degrees of freedom: m00 x0 + m01 x1 + m02 x2 = 0, choose x1 = 1, x2 = 0
+			eigen_vector_out->k[col_index[0]] = -m[0][1] / m[0][0];
+			eigen_vector_out->k[col_index[1]] = 1.0;
+			eigen_vector_out->k[col_index[2]] = 0.0;
 			return 2;
 		}
 	}
 
-	IVP_DOUBLE f2 = m[1][2] / m[1][1];
-
-	// get rid of second column values;
-	{
-		m[2][2] -=
-		f2 *
-		m[2][1]; // this value should be zero, as we know we have an eigenvalue
-	}
-	// now we got an upper diagonal matrix,
-	// set eigen_vector_out.k[index[2]] = 1.0
-	eigen_vector_out->k[col_index[2]] = 1.0f;
+	// upper triangular now, back substitution with x2 = 1
+	const IVP_DOUBLE f2 = m[1][2] / m[1][1];
+	eigen_vector_out->k[col_index[2]] = 1.0;
 	eigen_vector_out->k[col_index[1]] = -f2;
 	eigen_vector_out->k[col_index[0]] = ( f2 * m[0][1] - m[0][2] ) / m[0][0];
 	return 1;
