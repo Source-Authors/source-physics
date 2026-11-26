@@ -1399,8 +1399,9 @@ IVP_ERROR_STRING IVP_U_Matrix::read_from_file( FILE *fp )
 		{
 			break;
 		}
+		// dimhotepus: CORE raised SIGINT here in every build, so a malformed file killed the process
+		// instead of returning the error string this function already has.
 		ivp_message( "Load IVP_U_Matrix: Unknown Command\n'%s'!\n", cmd );
-		CORE;
 		return "ERROR in read Matrix";
 	}
 	return IVP_NO_ERROR;
