@@ -18,9 +18,11 @@
 #include <ivu_linear.hxx>
 #include <ivu_linear_macros.hxx>
 
-IVP_DOUBLE get_float()
+static IVP_DOUBLE get_float()
 {
-	return p_atof( p_str_tok( NULL, IVP_WHITESPACE ) );
+	// dimhotepus: a truncated file made p_str_tok return NULL and atof( NULL ) crashed.
+	const char *token = p_str_tok( nullptr, IVP_WHITESPACE );
+	return token ? p_atof( token ) : 0.0;
 }
 
 IVP_FLOAT IVP_Inline_Math::isqrt_float( IVP_FLOAT quad )
