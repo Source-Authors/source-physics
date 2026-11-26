@@ -14,10 +14,10 @@ const IVP_U_Point *point, IVP_U_Point *vec_out ) const
 
 	IVP_DOUBLE sp = this->vec.dot_product( vec_out );
 	vec_out->add_multiple( &this->vec, -sp );
-	vec_out->mult( -1.0f );
+	vec_out->mult( -1.0 );
 }
 
-IVP_DOUBLE IVP_U_Straight::get_quad_dist_to_point( IVP_U_Point *point ) const
+IVP_DOUBLE IVP_U_Straight::get_quad_dist_to_point( const IVP_U_Point *point ) const
 {
 	IVP_U_Point w;
 	w.subtract( point, &this->start_point );
@@ -183,10 +183,7 @@ const IVP_U_Straight *straight2, IVP_U_Point *p_out, IVP_DOUBLE *dist_out )
 
 	IVP_U_Hesse hesse;
 	hesse.calc_hesse( &e_p0, &e_p1, &e_p2 );
-#ifdef DEBUG
-	IVP_RETURN_TYPE flag =
-#endif
-	hesse.calc_intersect_with( this, p_out );
+	[[maybe_unused]] const IVP_RETURN_TYPE flag = hesse.calc_intersect_with( this, p_out );
 	IVP_ASSERT( flag == IVP_OK );
 
 	straight2->calc_orthogonal_vec_from_point( p_out, &hp );

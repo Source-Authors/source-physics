@@ -27,7 +27,8 @@ public:
 	IVP_U_INTERSECT_TYPE calc_intersect_with(
 	const IVP_U_Straight *straight2, IVP_U_Point *p_out,
 	IVP_DOUBLE *dist_out ); // ATT: 0-3 as result!
-	IVP_DOUBLE get_quad_dist_to_point( IVP_U_Point *point ) const;
+	// dimhotepus: Add const.
+	IVP_DOUBLE get_quad_dist_to_point( const IVP_U_Point *point ) const;
 };
 
 class IVP_U_Plain : public IVP_U_Hesse // don't mix up with P_Plane!
