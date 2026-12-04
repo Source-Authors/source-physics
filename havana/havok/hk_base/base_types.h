@@ -1,9 +1,9 @@
 #ifndef HK_BASE_BASE_TYPES_H
 #define HK_BASE_BASE_TYPES_H
 
-#ifdef _LINUX
-#include <csignal>
-#endif
+#include <csignal>  // raise, SIGINT
+#include <cstddef>  // std::size_t
+
 
 #ifndef _LINUX
 #include <DirectXMath.h>
@@ -44,10 +44,10 @@
 
 #define HK_DECLARE_NONVIRTUAL_CLASS_ALLOCATOR( a, b )
 
-#ifndef WIN32
-#define HK_BREAKPOINT() raise( SIGINT )
-#else
+#ifdef _WIN32
 #define HK_BREAKPOINT() __debugbreak()
+#else
+#define HK_BREAKPOINT() raise( SIGINT )
 #endif
 
 class hkBaseObject
@@ -73,21 +73,16 @@ using hk_uint16 = unsigned short;
 using hk_uint32 = unsigned int;
 using hk_uint64 = unsigned long long int;
 
-#include <cstddef>
-using hk_size_t = size_t; // CK: unsigned long int ..
+using hk_size_t = std::size_t; // CK: unsigned long int ..
 
-#ifdef _LINUX
-#define HK_BREAK raise( SIGINT )
-#else
-#define HK_BREAK __debugbreak()
-#endif
+#define HK_BREAK HK_BREAKPOINT()
 
 #define HK_PUBLIC public
 
 #if defined( __GNUC__ )
 #define HK_HAVE_PRAGMA_INTERFACE
 #define HK_HAVE_GNU_INLINE_ASSEMBLY
-#elif defined( WIN32 )
+#elif defined( _WIN32 )
 #define HK_HAVE_FORCE_INLINE
 #define HK_HAVE_MSVC_INLINE_ASSEMBLY
 #endif
@@ -130,7 +125,7 @@ using hk_id = hk_uint32;
 #endif
 #define HK_TEMPLATE_INLINE inline
 
-#if ( defined( __i386__ ) || defined( WIN32 ) ) && !defined( IVP_NO_PERFORMANCE_TIMER )
+#if ( defined( __i386__ ) || defined( _WIN32 ) ) && !defined( IVP_NO_PERFORMANCE_TIMER )
 #define HK_HAVE_QUERY_PERFORMANCE_TIMER
 #endif
 
