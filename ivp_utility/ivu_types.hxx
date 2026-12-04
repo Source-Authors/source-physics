@@ -150,26 +150,27 @@ class IVP_Time
 	double seconds;
 
 public:
-	void   operator+=( double val ) { seconds += val; }
-	double get_seconds() const { return seconds; }
-	double get_time() const { return seconds; } // for debugging
-	double operator-( const IVP_Time &b ) const
+	constexpr void                 operator+=( double val ) { seconds += val; }
+	[[nodiscard]] constexpr double get_seconds() const { return seconds; }
+	[[nodiscard]] constexpr double get_time() const { return seconds; } // for debugging
+	[[nodiscard]] constexpr double operator-( const IVP_Time &b ) const
 	{
 		return this->seconds - b.seconds;
 	}
-	void     operator-=( const IVP_Time &b ) { this->seconds -= b.seconds; }
-	IVP_Time operator+( double val ) const
+	constexpr void                   operator-=( const IVP_Time &b ) { this->seconds -= b.seconds; }
+	[[nodiscard]] constexpr IVP_Time operator+( double val ) const
 	{
-		IVP_Time result;
-		result.seconds = this->seconds + val;
-		return result;
+		return IVP_Time{ this->seconds + val };
 	}
 
-	IVP_Time() :
-		IVP_Time{ 0 }
+	constexpr IVP_Time() :
+		seconds{ 0.0 }
 	{
 	}
-	IVP_Time( double time ) { seconds = time; }
+	constexpr IVP_Time( double time ) :
+		seconds{ time }
+	{
+	}
 };
 
 #else
