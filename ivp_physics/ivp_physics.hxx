@@ -17,13 +17,10 @@
 
 #define IVP_BLOCKING_EVERY_MIN
 
-#include <cstdio>
 #include <cmath>
-
-#if defined( LINUX )
+#include <cstdio>
 #include <cstring>
 #include <climits>
-#endif
 
 #ifndef _IVP_U_TYPES_INCLUDED
 #include "ivu_types.hxx"
