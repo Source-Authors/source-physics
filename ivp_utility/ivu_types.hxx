@@ -283,16 +283,16 @@ enum IVP_RETURN_TYPE
 #include <malloc.h>
 #endif
 
-char *IVP_CDECL p_calloc( std::size_t nelem, std::size_t size );
-void *IVP_CDECL p_realloc( void *memblock, std::size_t size );
-void *IVP_CDECL p_malloc( std::size_t size );
-void IVP_CDECL  p_free( void *data );
+[[nodiscard]] char *IVP_CDECL p_calloc( std::size_t nelem, std::size_t size );
+[[nodiscard]] void *IVP_CDECL p_realloc( void *memblock, std::size_t size );
+[[nodiscard]] void *IVP_CDECL p_malloc( std::size_t size );
+void IVP_CDECL                p_free( void *data );
 
 // Aligned allocation. Implementations must use _aligned_malloc/_aligned_free on
 // Windows and posix_memalign/free on Linux and macOS. Do not mix allocators.
-void *IVP_CDECL ivp_malloc_aligned( std::size_t size, unsigned short alignment );
-void *IVP_CDECL ivp_calloc_aligned( std::size_t size, unsigned short alignment );
-void IVP_CDECL  ivp_free_aligned( void *data );
+[[nodiscard]] void *IVP_CDECL ivp_malloc_aligned( std::size_t size, unsigned short alignment );
+[[nodiscard]] void *IVP_CDECL ivp_calloc_aligned( std::size_t size, unsigned short alignment );
+void IVP_CDECL                ivp_free_aligned( void *data );
 
 // Byte swapping (portable, no architecture-specific intrinsics required).
 void IVP_CDECL ivp_byte_swap4( uint &fourbytes );
@@ -308,7 +308,7 @@ inline void ivp_byte_swap4_float( float &f )
 	std::memcpy( &f, &bits, sizeof( f ) );
 }
 
-char *p_strdup( const char *s );
+[[nodiscard]] char *p_strdup( const char *s );
 
 extern void ivp_memory_check( void *a );
 
