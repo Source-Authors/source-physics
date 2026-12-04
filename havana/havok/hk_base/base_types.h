@@ -53,7 +53,7 @@
 class hkBaseObject
 {
 public:
-	int m_memsize;
+	int m_memsize{ 0 };
 	virtual ~hkBaseObject() {}
 };
 
@@ -93,7 +93,8 @@ constexpr inline std::nullptr_t HK_NULL{ nullptr };
 template< typename M, typename P >
 constexpr auto HK_NEXT_MULTIPLE_OF( M m, P p )
 {
-	M mm{ m - 1 };
+	// dimhotepus: M mm{ m - 1 } is a narrowing conversion for M narrower than int.
+	const M mm = static_cast< M >( m - 1 );
 	return ( p + mm ) & ~mm;
 }
 
