@@ -330,22 +330,22 @@ extern void ivp_memory_check( void *a );
 		( a ) = 0;                    \
 	} while ( false )
 
-#define P_FREE_ALIGNED( a )                \
-	do                                     \
-	{                                      \
-		if ( a )                           \
-		{ /*ivp_memory_check((void*)a);*/  \
+#define P_FREE_ALIGNED( a )                    \
+	do                                         \
+	{                                          \
+		if ( a )                               \
+		{ /*ivp_memory_check((void*)a);*/      \
 			ivp_free_aligned( (void *)( a ) ); \
 			( a ) = nullptr;                   \
-		}                                  \
+		}                                      \
 	} while ( false )
 #define P_FREE( a )                       \
 	do                                    \
 	{                                     \
 		if ( a )                          \
 		{ /*ivp_memory_check((void*)a);*/ \
-			p_free( (char *)( a ) );          \
-			( a ) = nullptr;                  \
+			p_free( (char *)( a ) );      \
+			( a ) = nullptr;              \
 		}                                 \
 	} while ( false )
 
