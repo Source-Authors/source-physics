@@ -17,13 +17,13 @@ void IVP_U_BigVector_Base::increment_mem()
 	IVP_ASSERT( memsize >= 0 && n_elems >= 0 && n_elems <= memsize );
 
 	// dimhotepus: Old code never checked overflow. memsize * 2 + 1 overflows
-	// signed int (UB) and the byte size can wrap on 32-bit size_t (x86), giving
+	// signed int (UB) and the byte size can wrap on 32-bit std::size_t (x86), giving
 	// a tiny allocation and a heap overwrite. Limit is the smaller of what fits
-	// in int and what fits in size_t bytes, so it is right on 32-bit and 64-bit.
-	constexpr size_t byte_limit = SIZE_MAX / sizeof( void * );
-	constexpr size_t max_elems = byte_limit < (size_t)INT_MAX ? byte_limit : (size_t)INT_MAX;
+	// in int and what fits in std::size_t bytes, so it is right on 32-bit and 64-bit.
+	constexpr std::size_t byte_limit = SIZE_MAX / sizeof( void * );
+	constexpr std::size_t max_elems = byte_limit < (std::size_t)INT_MAX ? byte_limit : (std::size_t)INT_MAX;
 
-	if ( (size_t)memsize > ( max_elems - 1 ) / 2 )
+	if ( (std::size_t)memsize > ( max_elems - 1 ) / 2 )
 	{
 		IVP_ASSERT( !"IVP_U_BigVector: capacity overflow" );
 		// dimhotepus: Cannot grow and cannot return an error from here,
@@ -35,8 +35,8 @@ void IVP_U_BigVector_Base::increment_mem()
 	// slots but stored memsize * 2 + 1, so the two disagreed and one slot was
 	// wasted. Allocation and memsize are now guaranteed to match.
 	const int new_size = memsize * 2 + 1;
-	// dimhotepus: Cast to size_t before multiply to avoid int overflow.
-	const size_t new_bytes = (size_t)new_size * sizeof( void * );
+	// dimhotepus: Cast to std::size_t before multiply to avoid int overflow.
+	const std::size_t new_bytes = (std::size_t)new_size * sizeof( void * );
 
 	// dimhotepus: Preallocated buffer belongs to the derived object and must
 	// never be passed to realloc / free. GEKKO p_realloc is a stub (asserts and
@@ -73,7 +73,7 @@ void IVP_U_BigVector_Base::increment_mem()
 		// skipped when empty (memcpy with nullptr source is UB even for size 0).
 		if ( n_elems > 0 )
 		{
-			std::memcpy( new_elems, elems, (size_t)n_elems * sizeof( void * ) );
+			std::memcpy( new_elems, elems, (std::size_t)n_elems * sizeof( void * ) );
 		}
 
 		// dimhotepus: Shared helper instead of open-coded this + 1 compare.

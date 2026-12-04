@@ -13,6 +13,7 @@
  ********************************************************************************/
 
 #include <cstddef>  // std::memmove
+#include <cstdlib>  // std::abort
 #include <cstring>
 #include <utility>  // std::swap
 
