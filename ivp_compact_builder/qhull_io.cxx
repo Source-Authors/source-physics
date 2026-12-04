@@ -4212,7 +4212,8 @@ int qh_readfeasible( int dim, char *remainder )
 	"point.\n",
 	tokcount, dim );
 	qh_errexit( qh_ERRinput, NULL, NULL );
-	return 0;
+	// dimhotepus: Comment unreachable code.
+	// return 0;
 } /* readfeasible */
 
 /*-<a                             href="qh-c.htm#io"

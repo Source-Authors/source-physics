@@ -91,7 +91,8 @@ unsigned long qh_clock( void )
 	ivp_message(
 	"qhull internal error (qh_clock): use qh_CLOCKtype 2 in user.h\n" );
 	qh_errexit( qh_ERRqhull, NULL, NULL ); /* never returns */
-	return 0;
+	// dimhotepus: Comment unreachable code.
+	// return 0;
 #endif
 } /* clock */
 
