@@ -59,7 +59,9 @@ void IVP_Impact_System::add_pushed_core_to_impact_system( IVP_Core *new_core )
 IVP_BOOL IVP_Impact_System::core_was_already_pushed_in_system(
 IVP_Core *test_core )
 {
-	return test_core->tmp_null.old_sync_info->was_pushed_during_i_s;
+	return core_is_already_known_to_system( test_core )
+		? test_core->tmp_null.old_sync_info->was_pushed_during_i_s
+		: IVP_FALSE;
 }
 
 IVP_BOOL IVP_Impact_System::core_is_already_known_to_system(

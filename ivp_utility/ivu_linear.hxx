@@ -181,7 +181,7 @@ public:
 #endif
 	}
 
-} IVP_ALIGN_16;
+};
 
 /********************************************************************************
  *	Name:	      	IVP_U_Point
@@ -378,7 +378,7 @@ public:
 		CORE;
 	}
 
-} IVP_ALIGN_16;
+};
 
 class IVP_Inline_Math
 {
@@ -897,7 +897,7 @@ public:
 #endif
 	}
 
-} IVP_ALIGN_16;
+};
 
 #if defined( IVP_NO_DOUBLE )
 class IVP_U_Float_Quat : public IVP_U_Quat

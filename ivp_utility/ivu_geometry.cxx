@@ -127,13 +127,15 @@ IVP_RETURN_TYPE IVP_U_Hesse::calc_intersect_with( const IVP_U_Straight *straight
 	IVP_DOUBLE delta_dist = dist2 - dist1;
 	if ( IVP_Inline_Math::fabsd( delta_dist ) < P_DOUBLE_EPS )
 	{
-		if ( dist1 >= P_DOUBLE_EPS )
+		// dimhotepus: Was 'dist1 >= P_DOUBLE_EPS' on the SIGNED distance. A parallel straight lying
+		// on the negative side of the plane (dist1 << 0) was reported as "on the plane".
+		if ( IVP_Inline_Math::fabsd( dist1 ) >= P_DOUBLE_EPS )
 		{
 			return IVP_FAULT; // true parallel
 		}
 		else
 		{
-			*point_out = straight->start_point;
+			// dimhotepus: Straight lies in the plane: every point is an intersection, take the start.
 			point_out->set( &straight->start_point );
 			return IVP_OK;
 		}
@@ -162,7 +164,10 @@ const IVP_U_Straight *straight2, IVP_U_Point *p_out, IVP_DOUBLE *dist_out )
 
 	if ( norm.quad_length() < P_DOUBLE_EPS * P_DOUBLE_EPS )
 	{
-		this->calc_orthogonal_vec_from_point( &start_point, &hp );
+		// dimhotepus: Was this->calc_orthogonal_vec_from_point( &this->start_point ), the distance of
+		// a straight's own start point to itself, always 0 -> parallel straights were
+		// always reported as IDENTIC and never as PARALLEL, with dist_out == 0.
+		straight2->calc_orthogonal_vec_from_point( &this->start_point, &hp );
 		*dist_out = hp.quad_length();
 		if ( *dist_out < P_DOUBLE_EPS * P_DOUBLE_EPS )
 		{

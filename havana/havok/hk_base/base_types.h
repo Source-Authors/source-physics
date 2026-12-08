@@ -4,8 +4,14 @@
 #include <csignal>  // raise, SIGINT
 #include <cstddef>  // std::size_t
 
-
-#ifndef _LINUX
+// DirectXMath works on Windows, Linux and macOS: include it wherever it can be found (it was
+// excluded for Linux builds only because of the _LINUX check that used to be here). It falls back
+// to plain C++ without SSE/NEON, in which case HK_PIII_SSE / HK_ARM_NEON stay undefined below.
+#if defined( __has_include )
+#if __has_include( <DirectXMath.h> )
+#include <DirectXMath.h>
+#endif
+#elif defined( _WIN32 )
 #include <DirectXMath.h>
 #endif
 

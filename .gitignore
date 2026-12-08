@@ -400,6 +400,7 @@ FodyWeavers.xsd
 # Ignore locally build vpc
 devtools/bin/vpc.exe
 devtools/bin/vpc.pdb
+*.cmake.vpc_crc
 
 # Ignore VS solution files
 *.vcxproj
@@ -408,6 +409,12 @@ devtools/bin/vpc.pdb
 *.vcxproj.FileListAbsolute.txt
 *.vpc.sentinel
 *.sln
+
+# CMake artifacts
+# CMake scripts are generated now.
+*.cmake
+CMakeLists.txt
+CMakePresets.json
 
 # Build artifacts
 *.dll

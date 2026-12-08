@@ -6,10 +6,15 @@
 
 void IVP_U_Quat::get_angles( IVP_U_Float_Point *angles_out )
 {
-	IVP_DOUBLE f = 2.0f;
-	angles_out->k[0] = f * IVP_Inline_Math::asind( x );
-	angles_out->k[1] = f * IVP_Inline_Math::asind( y );
-	angles_out->k[2] = f * IVP_Inline_Math::asind( z );
+	// Fix: a quaternion that is only unit up to rounding (|x| = 1.0000001) made asin return NaN.
+	const auto clamp1 = []( IVP_DOUBLE v )
+	{
+		return v > 1.0 ? 1.0 : ( v < -1.0 ? -1.0 : v );
+	};
+	const IVP_DOUBLE f = 2.0;
+	angles_out->k[0] = static_cast< IVP_FLOAT >( f * IVP_Inline_Math::asind( clamp1( x ) ) );
+	angles_out->k[1] = static_cast< IVP_FLOAT >( f * IVP_Inline_Math::asind( clamp1( y ) ) );
+	angles_out->k[2] = static_cast< IVP_FLOAT >( f * IVP_Inline_Math::asind( clamp1( z ) ) );
 }
 
 void IVP_U_Quat::set_fast_multiple( const IVP_U_Point *angles,
@@ -69,38 +74,129 @@ void IVP_U_Quat::set( IVP_DOUBLE rot_x, IVP_DOUBLE rot_y, IVP_DOUBLE rot_z )
 	w = IVP_Inline_Math::sqrtd( 1.0f - ( x * x + y * y + z * z ) );
 }
 
+// ---------------------------------------------------------------------------------------------
+// Quaternion <-> rotation matrix. CONVENTIONS (kept exactly as they always were):
+//
+//  set_matrix( IVP_U_Matrix3 * )   writes R with set_elem( row, col ), R * v rotates the column
+//  set_matrix( m[4][4] )           vector v by the quaternion; m[row][col], 4th row / column = identity.
+//                                  Both write the SAME values (they now share one computation).
+//  set_quaternion( IVP_U_Matrix3 * ) reads that layout: exact inverse of set_matrix( Matrix3 ), result normized.
+//  set_quaternion( m[4][4] )       LEGACY: reads the TRANSPOSED layout m[col][row] (a matrix stored
+//                                  "OpenGL column major") and does NOT normize the result.
+//
+//  => set_quaternion( m ) applied to the output of set_matrix( m ) returns the CONJUGATE quaternion
+//     (the inverse rotation). This asymmetry is intentional/historical and callers may depend on
+//     it, so it is documented here instead of changed. For a round trip use the IVP_U_Matrix3 pair,
+//     or pass the transposed matrix.
+// ---------------------------------------------------------------------------------------------
+namespace
+{
+// The nine rotation matrix elements of the quaternion, e[row][col].
+struct Quat_Rotation
+{
+	IVP_DOUBLE e[3][3];
+};
+
+[[nodiscard]] inline Quat_Rotation rotation_from_quat( const IVP_U_Quat &quat )
+{
+	const IVP_DOUBLE x2 = quat.x + quat.x;
+	const IVP_DOUBLE y2 = quat.y + quat.y;
+	const IVP_DOUBLE z2 = quat.z + quat.z;
+	const IVP_DOUBLE xx = quat.x * x2;
+	const IVP_DOUBLE xy = quat.x * y2;
+	const IVP_DOUBLE xz = quat.x * z2;
+	const IVP_DOUBLE yy = quat.y * y2;
+	const IVP_DOUBLE yz = quat.y * z2;
+	const IVP_DOUBLE zz = quat.z * z2;
+	const IVP_DOUBLE wx = quat.w * x2;
+	const IVP_DOUBLE wy = quat.w * y2;
+	const IVP_DOUBLE wz = quat.w * z2;
+
+	Quat_Rotation r;
+	r.e[0][0] = 1.0f - ( yy + zz );
+	r.e[0][1] = xy - wz;
+	r.e[0][2] = xz + wy;
+
+	r.e[1][0] = xy + wz;
+	r.e[1][1] = 1.0f - ( xx + zz );
+	r.e[1][2] = yz - wx;
+
+	r.e[2][0] = xz - wy;
+	r.e[2][1] = yz + wx;
+	r.e[2][2] = 1.0f - ( xx + yy );
+	return r;
+}
+
+// Quaternion from a rotation matrix, m( row, col ) returns one element. Both set_quaternion()
+// overloads are this function (they differ only in how m( row, col ) reads the matrix and in
+// Normize); the arithmetic, including its order, is exactly what the two hand written copies did.
+template< bool Normize, typename Matrix_Element >
+void quat_from_rotation( IVP_U_Quat *quat, const Matrix_Element &m )
+{
+	const IVP_DOUBLE tr = m( 0, 0 ) + m( 1, 1 ) + m( 2, 2 );
+
+	// check the diagonal
+	if ( tr > 0.0f )
+	{
+		IVP_DOUBLE s = IVP_Inline_Math::sqrtd( tr + 1.0f );
+
+		quat->w = 0.5f * s;
+
+		s = 0.5f / s;
+
+		quat->x = ( m( 2, 1 ) - m( 1, 2 ) ) * s;
+		quat->y = ( m( 0, 2 ) - m( 2, 0 ) ) * s;
+		quat->z = ( m( 1, 0 ) - m( 0, 1 ) ) * s;
+	}
+	else
+	{
+		// diagonal is negative
+		constexpr int nxt[3] = { 1, 2, 0 };
+
+		int i = 0;
+
+		if ( m( 1, 1 ) > m( 0, 0 ) )
+			i = 1;
+		if ( m( 2, 2 ) > m( i, i ) )
+			i = 2;
+
+		const int j = nxt[i];
+		const int k = nxt[j];
+
+		IVP_DOUBLE s = IVP_Inline_Math::sqrtd( m( i, i ) - ( m( j, j ) + m( k, k ) ) + 1.0f );
+
+		IVP_DOUBLE q[4];
+		q[i] = s * 0.5f;
+
+		if ( s != 0.0f )
+			s = 0.5f / s; // knappe Abfrage?
+
+		q[3] = ( m( k, j ) - m( j, k ) ) * s;
+		q[j] = ( m( j, i ) + m( i, j ) ) * s;
+		q[k] = ( m( k, i ) + m( i, k ) ) * s;
+
+		quat->x = q[0];
+		quat->y = q[1];
+		quat->z = q[2];
+		quat->w = q[3];
+	}
+
+	if constexpr ( Normize )
+		quat->normize_quat();
+}
+} // namespace
+
 void IVP_U_Quat::set_matrix( IVP_DOUBLE m[4][4] ) const
 {
-	const IVP_U_Quat *quat = this;
-	IVP_DOUBLE        wx, wy, wz, xx, yy, yz, xy, xz, zz, x2, y2, z2;
+	const Quat_Rotation r = rotation_from_quat( *this );
 
-	x2 = quat->x + quat->x;
-	y2 = quat->y + quat->y;
-	z2 = quat->z + quat->z;
-	xx = quat->x * x2;
-	xy = quat->x * y2;
-	xz = quat->x * z2;
-	yy = quat->y * y2;
-	yz = quat->y * z2;
-	zz = quat->z * z2;
-	wx = quat->w * x2;
-	wy = quat->w * y2;
-	wz = quat->w * z2;
-
-	m[0][0] = 1.0f - ( yy + zz );
-	m[0][1] = xy - wz;
-	m[0][2] = xz + wy;
-	m[0][3] = 0.0f;
-
-	m[1][0] = xy + wz;
-	m[1][1] = 1.0f - ( xx + zz );
-	m[1][2] = yz - wx;
-	m[1][3] = 0.0f;
-
-	m[2][0] = xz - wy;
-	m[2][1] = yz + wx;
-	m[2][2] = 1.0f - ( xx + yy );
-	m[2][3] = 0.0f;
+	for ( int row = 0; row < 3; row++ )
+	{
+		m[row][0] = r.e[row][0];
+		m[row][1] = r.e[row][1];
+		m[row][2] = r.e[row][2];
+		m[row][3] = 0.0f;
+	}
 
 	m[3][0] = 0.0f;
 	m[3][1] = 0.0f;
@@ -110,187 +206,30 @@ void IVP_U_Quat::set_matrix( IVP_DOUBLE m[4][4] ) const
 
 void IVP_U_Quat::set_matrix( IVP_U_Matrix3 *mat ) const
 {
-#if !defined( IVP_USE_PS2_VU0_ )
-	const IVP_U_Quat *quat = this;
-	IVP_DOUBLE        wx, wy, wz, xx, yy, yz, xy, xz, zz, x2, y2, z2;
+	const Quat_Rotation r = rotation_from_quat( *this );
 
-	x2 = quat->x + quat->x;
-	y2 = quat->y + quat->y;
-	z2 = quat->z + quat->z;
-	xx = quat->x * x2;
-	xy = quat->x * y2;
-	xz = quat->x * z2;
-	yy = quat->y * y2;
-	yz = quat->y * z2;
-	zz = quat->z * z2;
-	wx = quat->w * x2;
-	wy = quat->w * y2;
-	wz = quat->w * z2;
-
-	mat->set_elem( 0, 0, 1.0f - ( yy + zz ) );
-	mat->set_elem( 0, 1, xy - wz );
-	mat->set_elem( 0, 2, xz + wy );
-
-	mat->set_elem( 1, 0, xy + wz );
-	mat->set_elem( 1, 1, 1.0f - ( xx + zz ) );
-	mat->set_elem( 1, 2, yz - wx );
-
-	mat->set_elem( 2, 0, xz - wy );
-	mat->set_elem( 2, 1, yz + wx );
-	mat->set_elem( 2, 2, 1.0f - ( xx + yy ) );
-#else
-	asm __volatile__(
-	"
-	lqc2                       vf4,
-	0x0( % 1 ) #quat vadd.xyzw vf5, vf4, vf4 #vf5 x2, y2, z2, w2 vaddw.xyz vf10,
-	vf0,
-	vf0 #vf10 1 1 1 2
-#nop
-#nop
-
-	vmulw.xyzw vf9,
-	vf4, vf5 #vf9 wx, wy, wz, ww vmulx.xyzw vf6, vf4, vf5 #vf6 xx, xy, xz,
-	xw vmuly.xyzw vf7, vf4, vf5 #vf7 yx, yy, yz, yw vmulz.xyzw vf8, vf4,
-	vf5 #vf8 zx, zy, zz,
-	zw
-
-	vsubz.y vf12,
-	vf6, vf9 #xy - wz vaddz.x vf13, vf7, vf9 #xy + wz vsuby.x vf14, vf8,
-	vf9 #xz - wy
-
-			  vsuby.x vf12,
-	vf10, vf7 #1.0 - yy vsubx.y vf13, vf10, vf6 #1.0 - xx vsubx.z vf14, vf10,
-	vf6 #1.0 - xx
-
-			   vaddy.z vf12,
-	vf6, vf9 #xz + wy vsubx.z vf13, vf7, vf9 #yz - wx vaddx.y vf14, vf8,
-	vf9 #yz + wx
-
-			  vsubz.x vf12,
-	vf12, vf8 #1.0 - yy - zz vsubz.y vf13, vf13,
-	vf8 #1.0 - xx - zz vsuby.z vf14, vf14,
-	vf7 #1.0 - xx -
-	yy
-
-	sqc2            vf12,
-	0x0( % 0 ) sqc2 vf13, 0x10( % 0 ) sqc2 vf14, 0x20( % 0 ) "
-	: /*no output */
-	: "r"( mat ), "r"( this )
-	: "memory" );
-#endif
+	for ( int row = 0; row < 3; row++ )
+	{
+		for ( int col = 0; col < 3; col++ )
+		{
+			mat->set_elem( row, col, r.e[row][col] );
+		}
+	}
 }
 
-//  Comments: remember matrix (in OGL) is represented in COLUMN major form
+// Reads the layout set_matrix( IVP_U_Matrix3 * ) writes; result is normized. See conventions above.
 void IVP_U_Quat::set_quaternion( const IVP_U_Matrix3 *mat )
 {
-	IVP_U_Quat          *quat = this;
-	const IVP_U_Matrix3 &m = *mat;
-
-	IVP_DOUBLE tr = m.get_elem( 0, 0 ) + m.get_elem( 1, 1 ) + m.get_elem( 2, 2 );
-
-	// check the diagonal
-
-	if ( tr > 0.0f )
-	{
-		IVP_DOUBLE s = IVP_Inline_Math::sqrtd( tr + 1.0f );
-
-		quat->w = 0.5f * s;
-
-		s = 0.5f / s;
-
-		quat->x = ( m.get_elem( 2, 1 ) - m.get_elem( 1, 2 ) ) * s;
-		quat->y = ( m.get_elem( 0, 2 ) - m.get_elem( 2, 0 ) ) * s;
-		quat->z = ( m.get_elem( 1, 0 ) - m.get_elem( 0, 1 ) ) * s;
-	}
-	else
-	{
-		// diagonal is negative
-		constexpr int nxt[3] = { 1, 2, 0 };
-
-		int i = 0;
-
-		if ( m.get_elem( 1, 1 ) > m.get_elem( 0, 0 ) )
-			i = 1;
-		if ( m.get_elem( 2, 2 ) > m.get_elem( i, i ) )
-			i = 2;
-
-		int j = nxt[i];
-		int k = nxt[j];
-
-		IVP_DOUBLE s = IVP_Inline_Math::sqrtd(
-		m.get_elem( i, i ) - ( m.get_elem( j, j ) + m.get_elem( k, k ) ) + 1.0f );
-
-		IVP_DOUBLE q[4];
-		q[i] = s * 0.5f;
-
-		if ( s != 0.0f )
-			s = 0.5f / s; // knappe Abfrage?
-
-		q[3] = ( m.get_elem( k, j ) - m.get_elem( j, k ) ) * s;
-		q[j] = ( m.get_elem( j, i ) + m.get_elem( i, j ) ) * s;
-		q[k] = ( m.get_elem( k, i ) + m.get_elem( i, k ) ) * s;
-
-		quat->x = q[0];
-		quat->y = q[1];
-		quat->z = q[2];
-		quat->w = q[3];
-	}
-	quat->normize_quat();
+	quat_from_rotation< true >( this, [mat]( int row, int col )
+	                            { return mat->get_elem( row, col ); } );
 }
 
-//  Comments: remember matrix (in OGL) is represented in COLUMN major form
+// LEGACY convention, unchanged: m is read TRANSPOSED (m[col][row], "remember matrix (in OGL) is
+// represented in COLUMN major form") and the result is NOT normized.
 void IVP_U_Quat::set_quaternion( const IVP_DOUBLE m[4][4] )
 {
-	IVP_U_Quat *quat = this;
-	IVP_DOUBLE  tr = m[0][0] + m[1][1] + m[2][2];
-
-	// check the diagonal
-
-	if ( tr > 0.0f )
-	{
-		IVP_DOUBLE s = IVP_Inline_Math::sqrtd( tr + 1.0f );
-
-		quat->w = s * .5f;
-
-		s = 0.5f / s;
-
-		quat->x = ( m[1][2] - m[2][1] ) * s;
-		quat->y = ( m[2][0] - m[0][2] ) * s;
-		quat->z = ( m[0][1] - m[1][0] ) * s;
-	}
-	else
-	{
-		constexpr int nxt[3] = { 1, 2, 0 };
-
-		// diagonal is negative
-		int i = 0;
-
-		if ( m[1][1] > m[0][0] )
-			i = 1;
-		if ( m[2][2] > m[i][i] )
-			i = 2;
-
-		const int j = nxt[i];
-		const int k = nxt[j];
-
-		IVP_DOUBLE s =
-		IVP_Inline_Math::sqrtd( ( m[i][i] - ( m[j][j] + m[k][k] ) ) + 1.0f );
-
-		IVP_DOUBLE q[4];
-		q[i] = s * 0.5f;
-
-		if ( s != 0.0f )
-			s = 0.5f / s;
-
-		q[3] = ( m[j][k] - m[k][j] ) * s;
-		q[j] = ( m[i][j] + m[j][i] ) * s;
-		q[k] = ( m[i][k] + m[k][i] ) * s;
-
-		quat->x = q[0];
-		quat->y = q[1];
-		quat->z = q[2];
-		quat->w = q[3];
-	}
+	quat_from_rotation< false >( this, [m]( int row, int col )
+	                             { return m[col][row]; } );
 }
 
 // **************************************************************************

@@ -268,10 +268,27 @@ enum IVP_RETURN_TYPE
 /********************************************************************************
  *                    Alignment
  ********************************************************************************/
-// Default alignment macro. Empty by default, as in the original header.
-// If you need 16-byte alignment on a type, use alignas(16) on it directly.
+// 16 byte alignment, as a PREFIX of the class: 'class IVP_ALIGN_16 IVP_U_Float_Point { ... };'
+// (it used to be an empty macro placed after the closing brace; that position cannot hold alignas).
+// Needed by SIMD code that loads whole vectors, harmless otherwise.
 #if !defined( IVP_ALIGN_16 )
-#define IVP_ALIGN_16
+#define IVP_ALIGN_16 alignas( 16 )
+#endif
+
+/********************************************************************************
+ *                    DirectXMath (SIMD for the float vector types)
+ ********************************************************************************/
+// DirectXMath is used on every platform (Windows, Linux, macOS; x86, x86-64, arm64) as soon as its
+// header can be found; define IVP_NO_DIRECTXMATH to opt out. DirectXMath itself picks SSE / NEON
+// intrinsics, or plain C++ when neither is available (or _XM_NO_INTRINSICS_ is set), so no
+// further condition is needed here.
+// It covers IVP_U_Float_Point (16 byte = XMFLOAT4 layout). The double based IVP_U_Point / IVP_U_Quat
+// stay scalar: DirectXMath has no double precision vector type.
+#if !defined( IVP_NO_DIRECTXMATH ) && defined( __has_include )
+#if __has_include( <DirectXMath.h> )
+#include <DirectXMath.h>
+#define IVP_USE_DIRECTXMATH 1
+#endif
 #endif
 
 /********************************************************************************
@@ -362,7 +379,7 @@ template< typename T >
 [[deprecated( "Horrible hack, do not use" )]] inline void P_MEM_CLEAR_M4( T *a )
 {
 	std::memset( reinterpret_cast< unsigned char * >( a ) + sizeof( void * ), 0,
-	            sizeof( T ) - sizeof( void * ) );
+	             sizeof( T ) - sizeof( void * ) );
 }
 
 // dimhotepus: Macro -> template function.
