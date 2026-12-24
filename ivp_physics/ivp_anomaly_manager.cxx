@@ -118,7 +118,7 @@ IVP_Real_Object *obj0, IVP_Real_Object *obj1, IVP_DOUBLE speed_change )
 		if ( !name1 )
 			name1 = "(null)";
 		ivp_message(
-		"Pushed (simple) '%s' and '%s' at %.3fs away to solve penetration.\n",
+		"Pushed (simple) '%s' and '%s' away at %.3fs to solve penetration.\n",
 		name0, name1, env->get_current_time().get_time() );
 	}
 }
@@ -227,7 +227,7 @@ void IVP_Anomaly_Manager::inter_penetration( IVP_Mindist     *mindist,
 		if ( !name1 )
 			name1 = "(null)";
 		ivp_message(
-		"Pushed (medium) '%s' and '%s' at %.3fs away to solve penetration.\n",
+		"Pushed (medium) '%s' and '%s' away at %.3fs to solve penetration.\n",
 		name0, name1, env->get_current_time().get_time() );
 	}
 #endif
