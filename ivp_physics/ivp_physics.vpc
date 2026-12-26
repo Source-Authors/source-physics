@@ -23,6 +23,9 @@ $Configuration	"Debug"
 
 	$Compiler [$WINDOWS]
 	{
+		// dimhotepus: <chrono> relies on exceptions to be enabled.
+		$EnableC++Exceptions				"Yes (/EHsc)"
+
 		$Optimization						"Disabled (/Od)"
 		$BasicRuntimeChecks					"Both (/RTC1, equiv. to /RTCsu)"
 		$PrecompiledHeaderFile				"$(IntDir)/ivp_physics_lib.pch"
